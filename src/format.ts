@@ -11,6 +11,9 @@ export const long = (s: string) => `${W[L.day(s).getDay()]} ${short(s)}`;
 export const dayName = (s: string) => { const now = L.today(), n = L.diff(now, s); return n === 0 ? 'النهارده' : n === 1 ? 'امبارح' : n === -1 ? 'بكرة' : s.slice(0, 4) === now.slice(0, 4) ? long(s) : full(s); };
 const days = (n: number) => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`;
 export const when = (n: number) => n === 0 ? 'النهارده' : n === 1 ? 'بكرة' : n > 0 ? `بعد ${days(n)}` : `متأخر ${days(-n)}`;
+export const every = (n: number) => ({ '-1': 'كل يوم', '0': 'كل أسبوع', '-14': 'كل أسبوعين', '1': 'كل شهر', '3': 'كل 3 شهور', '6': 'كل 6 شهور', '12': 'كل سنة' })[String(n)] || '';
+export const time = (ms: number) => { const d = new Date(ms), h = d.getHours(); return `${ltr(`${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`)} ${h < 12 ? 'ص' : 'م'}`; };
+export const grams = (g: number) => `\u200f${ltr(String(Math.round(g * 1000) / 1000))} جرام`;
 export const cur = (S: L.State) => L.CUR[S.set.cur];
 export const ltr = (s: string) => `\u2066${s}\u2069`; // الرقم والإشارة يفضلوا بترتيبهم جوه النص العربي
 export const money = (S: L.State, a: number, sign = '') => `\u200f${ltr(sign + L.num(a, cur(S)[1]))} ${cur(S)[0]}`;

@@ -39,7 +39,17 @@ import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
 import CloudUpload from 'lucide-react-native/icons/cloud-upload';
 import CreditCard from 'lucide-react-native/icons/credit-card';
 import PiggyBank from 'lucide-react-native/icons/piggy-bank';
+import Gem from 'lucide-react-native/icons/gem';
+import Coins from 'lucide-react-native/icons/coins';
+import Building2 from 'lucide-react-native/icons/building-2';
+import MapIcon from 'lucide-react-native/icons/map';
+import CalendarClock from 'lucide-react-native/icons/calendar-clock';
+import SmartphoneNfc from 'lucide-react-native/icons/smartphone-nfc';
+import Signal from 'lucide-react-native/icons/signal';
+import Wifi from 'lucide-react-native/icons/wifi';
+import Scale from 'lucide-react-native/icons/scale';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 
-const I: Record<string, any> = { 'landmark': Landmark, 'repeat': Repeat, 'arrow-left-right': ArrowLeftRight, 'target': Target, 'gauge': Gauge, 'lock': LockKeyhole, 'cloud-upload': CloudUpload, 'credit-card': CreditCard, 'piggy-bank': PiggyBank, 'utensils': Utensils, 'shopping-cart': ShoppingCart, 'car': Car, 'zap': Zap, 'house': House, 'smartphone': Smartphone, 'heart-pulse': HeartPulse, 'shirt': Shirt, 'gamepad-2': Gamepad2, 'graduation-cap': GraduationCap, 'gift': Gift, 'calendar-check': CalendarCheck, 'handshake': Handshake, 'ellipsis': Ellipsis, 'wallet': Wallet, 'laptop': Laptop, 'store': Store, 'plus': Plus, 'settings': Settings, 'chart-column': ChartColumn, 'list': List, 'search': Search, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight, 'check': Check, 'x': X, 'tag': Tag, 'trash-2': Trash2, 'pencil': Pencil, 'share': Share, 'upload': Upload, 'arrow-down-left': ArrowDownLeft, 'arrow-up-right': ArrowUpRight };
+const I: Record<string, any> = { 'gem': Gem, 'coins': Coins, 'building-2': Building2, 'map': MapIcon, 'calendar-clock': CalendarClock, 'smartphone-nfc': SmartphoneNfc, 'signal': Signal, 'wifi': Wifi, 'scale': Scale, 'refresh-cw': RefreshCw, 'landmark': Landmark, 'repeat': Repeat, 'arrow-left-right': ArrowLeftRight, 'target': Target, 'gauge': Gauge, 'lock': LockKeyhole, 'cloud-upload': CloudUpload, 'credit-card': CreditCard, 'piggy-bank': PiggyBank, 'utensils': Utensils, 'shopping-cart': ShoppingCart, 'car': Car, 'zap': Zap, 'house': House, 'smartphone': Smartphone, 'heart-pulse': HeartPulse, 'shirt': Shirt, 'gamepad-2': Gamepad2, 'graduation-cap': GraduationCap, 'gift': Gift, 'calendar-check': CalendarCheck, 'handshake': Handshake, 'ellipsis': Ellipsis, 'wallet': Wallet, 'laptop': Laptop, 'store': Store, 'plus': Plus, 'settings': Settings, 'chart-column': ChartColumn, 'list': List, 'search': Search, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight, 'check': Check, 'x': X, 'tag': Tag, 'trash-2': Trash2, 'pencil': Pencil, 'share': Share, 'upload': Upload, 'arrow-down-left': ArrowDownLeft, 'arrow-up-right': ArrowUpRight };
 export const Icon = ({ n, size = 22, color, w = 2 }: { n: string; size?: number; color: string; w?: number }) => { const C = I[n] || Tag; return <C size={size} color={color} strokeWidth={w} />; };

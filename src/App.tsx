@@ -11,7 +11,7 @@ import { Vazirmatn_400Regular } from '@expo-google-fonts/vazirmatn/400Regular';
 import { Vazirmatn_500Medium } from '@expo-google-fonts/vazirmatn/500Medium';
 import { Vazirmatn_600SemiBold } from '@expo-google-fonts/vazirmatn/600SemiBold';
 import { Vazirmatn_700Bold } from '@expo-google-fonts/vazirmatn/700Bold';
-import { boot, get, hideToast, runAuto, useStore, type Toast } from './store';
+import { boot, get, hideToast, refreshGold, runAuto, useStore, type Toast } from './store';
 import { runBackup } from './backup';
 import { unlock } from './device';
 import { ThemeCtx, themes, useTheme } from './theme';
@@ -44,13 +44,13 @@ function LockView({ open }: { open: () => void }) {
 const LOCK_AFTER = 60_000; // دقيقة بره التطبيق
 function Root() {
   const [locked, setLocked] = useState(() => get().set.lock), away = useRef(0);
-  const { S, toast } = useStore(), system = useColorScheme(), dark = S.set.theme === 'auto' ? system === 'dark' : S.set.theme === 'dark', theme = { ...themes[dark ? 'dark' : 'light'], solidUI: S.set.flat };
+  const { S, toast, quote, loading } = useStore(), system = useColorScheme(), dark = S.set.theme === 'auto' ? system === 'dark' : S.set.theme === 'dark', theme = { ...themes[dark ? 'dark' : 'light'], solidUI: S.set.flat };
   const [tab, setTab] = useState<Tab>('home'), [owe, setOwe] = useState<Owe>('plan'), [sheet, setSheet] = useState<Sheet | null>(null), [, wake] = useState(0), target = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => { if (Platform.OS !== 'web') Appearance.setColorScheme(S.set.theme === 'auto' ? 'unspecified' : S.set.theme); }, [S.set.theme]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(theme.bg).catch(() => {}); }, [dark]);
   useEffect(() => { const a = AppState.addEventListener('change', s => {
     if (s === 'background') { away.current = Date.now(); runBackup(); }
-    if (s === 'active') { if (away.current && get().set.lock && Date.now() - away.current > LOCK_AFTER) setLocked(true); away.current = 0; runAuto(); wake(n => n + 1); }
+    if (s === 'active') { if (away.current && get().set.lock && Date.now() - away.current > LOCK_AFTER) setLocked(true); away.current = 0; runAuto(); refreshGold(); wake(n => n + 1); }
   }); return () => a.remove(); }, []); // عشان "النهارده" يتحدث بعد نص الليل
   useEffect(() => { // زر + في الويدجت
     const on = (u?: string | null) => { if (u?.startsWith('pockettracker://add')) setSheet({ k: 'tx' }); };
@@ -61,11 +61,11 @@ function Root() {
   return <ThemeCtx.Provider value={theme}><BlurCtx.Provider value={target}>
     <StatusBar style={dark ? 'light' : 'dark'} />
     <View style={{ flex: 1, backgroundColor: theme.bg }} importantForAccessibility={sheet ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!sheet}>
-      <BlurTargetView ref={target} style={{ flex: 1 }}><Backdrop /><View1 S={S} open={setSheet} go={setTab} owe={owe} setOwe={setOwe} /></BlurTargetView>
+      <BlurTargetView ref={target} style={{ flex: 1 }}><Backdrop /><View1 S={S} quote={quote} open={setSheet} go={setTab} owe={owe} setOwe={setOwe} /></BlurTargetView>
       <Dock tab={tab} go={setTab} add={() => setSheet({ k: tab !== 'debts' ? 'tx' : owe === 'plan' ? 'planForm' : owe === 'goal' ? 'goalForm' : 'debtForm' })} />
       {toast && !sheet && <ToastView key={toast.id} x={toast} />}
     </View>
-    {sheet && !locked && <SheetHost S={S} s={sheet} open={setSheet} close={() => setSheet(null)} owe={owe} setOwe={setOwe} />}
+    {sheet && !locked && <SheetHost S={S} quote={quote} loading={loading} s={sheet} open={setSheet} close={() => setSheet(null)} owe={owe} setOwe={setOwe} />}
     {locked && <LockView open={() => setLocked(false)} />}
   </BlurCtx.Provider></ThemeCtx.Provider>;
 }

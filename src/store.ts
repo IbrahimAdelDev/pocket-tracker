@@ -7,19 +7,31 @@ import { updateWidget } from './widget';
 import { cat } from './format';
 
 export type Toast = { id: number; msg: string; undo?: () => void };
-let S: L.State = L.fresh(), toast = null as Toast | null, snap: { S: L.State; toast: Toast | null } = { S, toast }, n = 0;
+type Snap = { S: L.State; toast: Toast | null; quote: L.Quote | null; loading: boolean };
+let S: L.State = L.fresh(), toast = null as Toast | null, quote = null as L.Quote | null, loading = false, snap: Snap = { S, toast, quote, loading }, n = 0;
 const subs = new Set<() => void>();
-const emit = () => { snap = { S, toast }; subs.forEach(f => f()); };
+const emit = () => { snap = { S, toast, quote, loading }; subs.forEach(f => f()); };
 export const useStore = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => snap, () => snap);
 export const get = () => S;
 
 // حالة تالفة مبتتمسحش: التطبيق بيبدأ فاضي وبيعرض رسالة، والأصل بيفضل لحد أول حفظ
 export function boot() {
   try { const j = read(); if (j) S = L.clean(JSON.parse(j)); } catch { say('مقدرناش نقرأ بياناتك المحفوظة. استرجع آخر نسخة احتياطية من الإعدادات'); }
-  emit(); schedule(S); updateWidget(S); runAuto();
+  try { const q = JSON.parse(read('quote') || 'null'); if (q && q.oz > 0) quote = q; } catch {}
+  emit(); schedule(S); updateWidget(S); runAuto(); refreshGold();
+}
+// سعر الدهب: بيتطلب بس لو عندك دهب أو فاتح شاشته. الطلب مفيهوش أي بيانات عنك
+const get1 = async (url: string) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch(url, { signal: c.signal }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); } };
+export async function refreshGold(force = false) {
+  const cur = S.set.cur; if (!S.set.net || loading || (!force && !S.gold.length)) return; if (quote?.cur === cur && Date.now() - quote.at < (force ? 60_000 : 6 * 3600_000)) return;
+  loading = true; emit();
+  try {
+    const q = L.readQuote(await get1('https://xaus.com/api/v1/spot'), cur) || L.readQuote(await get1(`https://api.gold-api.com/price/XAU/${cur}`), cur);
+    if (q) { quote = q; try { write(JSON.stringify(q), 'quote'); } catch {} if (S.set.gold21 && !S.set.goldRaw) setting({ goldRaw: L.raw21(S, q) }); }
+  } finally { loading = false; emit(); }
 }
 export function runAuto() { // الحركات المتكررة اللي ميعادها جه
-  const r = L.runRecurring(S); if (r && put(r.next) && r.added.length) say(r.added.length === 1 ? `اتسجل تلقائي: ${r.added[0].note || cat(S, r.added[0].cat)[1]}` : `اتسجلت ${r.added.length} حركات متكررة`);
+  const r = L.runRecurring(S); if (r && put(r.next) && r.added.length) say(r.added.length === 1 ? `اتسجل تلقائي: ${r.added[0].note || cat(S, r.added[0].cat)[1]}` : `اتسجلت ${r.added.length} حركات في ميعادها`);
   else updateWidget(S);
 }
 export function say(msg: string, undo?: () => void) { toast = { id: ++n, msg, undo }; emit(); }
