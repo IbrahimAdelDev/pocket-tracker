@@ -44,7 +44,7 @@ function LockView({ open }: { open: () => void }) {
 const LOCK_AFTER = 60_000; // دقيقة بره التطبيق
 function Root() {
   const [locked, setLocked] = useState(() => get().set.lock), away = useRef(0);
-  const { S, toast, quote, loading } = useStore(), system = useColorScheme(), dark = S.set.theme === 'auto' ? system === 'dark' : S.set.theme === 'dark', theme = { ...themes[dark ? 'dark' : 'light'], solidUI: S.set.flat };
+  const { S, toast, quote, loading, goldError } = useStore(), system = useColorScheme(), dark = S.set.theme === 'auto' ? system === 'dark' : S.set.theme === 'dark', theme = { ...themes[dark ? 'dark' : 'light'], solidUI: S.set.flat };
   const [tab, setTab] = useState<Tab>('home'), [owe, setOwe] = useState<Owe>('plan'), [sheet, setSheet] = useState<Sheet | null>(null), [, wake] = useState(0), target = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => { if (Platform.OS !== 'web') Appearance.setColorScheme(S.set.theme === 'auto' ? 'unspecified' : S.set.theme); }, [S.set.theme]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(theme.bg).catch(() => {}); }, [dark]);
@@ -65,7 +65,7 @@ function Root() {
       <Dock tab={tab} go={setTab} add={() => setSheet({ k: tab !== 'debts' ? 'tx' : owe === 'plan' ? 'planForm' : owe === 'goal' ? 'goalForm' : 'debtForm' })} />
       {toast && !sheet && <ToastView key={toast.id} x={toast} />}
     </View>
-    {sheet && !locked && <SheetHost S={S} quote={quote} loading={loading} s={sheet} open={setSheet} close={() => setSheet(null)} owe={owe} setOwe={setOwe} />}
+    {sheet && !locked && <SheetHost S={S} quote={quote} loading={loading} goldError={goldError} s={sheet} open={setSheet} close={() => setSheet(null)} owe={owe} setOwe={setOwe} />}
     {locked && <LockView open={() => setLocked(false)} />}
   </BlurCtx.Provider></ThemeCtx.Provider>;
 }

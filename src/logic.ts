@@ -7,7 +7,7 @@ export type State = { v: 1; set: Settings; tx: Tx[]; debts: Debt[]; plans: Plan[
 export type Till = 'income' | 'month' | '30' | '60' | '90';
 export type Gold = { id: string; kind: string; karat: number; count: number; mg: number; paid: number; date: string; note: string }; // mg: وزن القطعة الواحدة بالملليجرام، paid: إجمالي اللي اتدفع (0 = مش معروف)
 export type Asset = { id: string; kind: string; name: string; value: number; paid: number; date: string; note: string }; // date: آخر مرة القيمة اتحدثت
-export type Quote = { cur: string; oz: number; at: number }; // سعر الأوقية عيار 24 بعملة المستخدم
+export type Quote = { cur: string; oz: number; at: number; from?: string; day?: string }; // day: لو السعر يومي مش لحظي // سعر الأوقية عيار 24 بعملة المستخدم
 export type Wallet = { id: string; name: string; icon: string; color: string; start: number; save?: boolean }; // start رصيد البداية، والباقي بيتحسب من الحركات
 export type Move = { id: string; from: string; to: string; amt: number; date: string; ts: number; note: string };
 export type Rec = { id: string; type: Kind; amt: number; cat: string; note: string; w: string; anchor: string; every: number; n: number; off: boolean; times: number; auto: boolean }; // every: عدد الشهور، و0 = كل أسبوع. n: المرة الجاية
@@ -275,10 +275,14 @@ export function worth(S: State, q: Quote | null, now = today()) {
   const p = gold21(S, q), cash = sum(S.wallets, w => walletBalance(S, w.id, now)), gold = sum(S.gold, g => goldValue(g, p)), assets = sum(S.assets, a => a.value), lent = sum(S.debts.filter(d => d.dir === 'lent'), debtLeft), owe = sum(S.debts.filter(d => d.dir === 'owe'), debtLeft), plans = sum(S.plans, planLeft);
   return { cash, gold, assets, lent, owe, plans, total: cash + gold + assets + lent - owe - plans };
 }
-export function readQuote(j: any, cur: string, at = Date.now()): Quote | null { // بيرفض أي رد شكله غلط بدل ما يعرض رقم غلط
-  const usd = Number(j?.spot_usd_oz), fx = cur === 'USD' ? 1 : Number(j?.fx_rates?.[cur]);
-  const oz = usd > 300 && usd < 100000 && fx > 0 ? usd * fx : j?.symbol === 'XAU' && j?.currency === cur ? Number(j.price) : NaN;
-  return oz > 0 && Number.isFinite(oz) ? { cur, oz, at } : null;
+// بيختار أحدث سعر سليم من اللي رد. أي رد شكله غلط بيتساب بدل ما يعرض رقم غلط
+export function readQuote(r: { xaus?: any; live?: any; daily?: any }, cur: string, at = Date.now()): Quote | null {
+  const sane = (usd: any) => { const n = Number(usd); return n > 300 && n < 100000 ? n : 0; }, day = r.daily?.xau, k = cur.toLowerCase(), dayUsd = sane(day?.usd), dayCur = Number(day?.[k]);
+  const usd1 = sane(r.xaus?.spot_usd_oz), fx = cur === 'USD' ? 1 : Number(r.xaus?.fx_rates?.[cur]);
+  if (usd1 && fx > 0) return { cur, oz: usd1 * fx, at, from: 'xaus.com' };
+  const usd2 = r.live?.symbol === 'XAU' && r.live?.currency === 'USD' ? sane(r.live.price) : 0;
+  if (usd2 && (cur === 'USD' || (dayUsd && dayCur > 0))) return { cur, oz: usd2 * (cur === 'USD' ? 1 : dayCur / dayUsd), at, from: 'gold-api.com' };
+  return dayUsd && dayCur > 0 ? { cur, oz: dayCur, at, from: 'currency-api', ...(okDate(r.daily.date) ? { day: r.daily.date } : {}) } : null;
 }
 
 // ---- ميزانية كل تصنيف
