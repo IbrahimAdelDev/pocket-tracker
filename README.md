@@ -48,7 +48,7 @@ npm run check   # فحص الأنواع
 | `src/ui.tsx` | الزجاج والعناصر المشتركة |
 | `src/device.ts` | التنبيهات والبصمة والمشاركة والملفات |
 | `src/backup.ts` | النسخ التلقائي لملف على Google Drive أو أي مكان |
-| `src/widget.android.ts` و`src/widget.ios.tsx` | بيانات الويدجت، وتصميم ويدجت الآيفون |
+| `src/widget.android.ts` و`src/BudgetWidget.tsx` | بيانات الويدجت، وتصميم ويدجت الآيفون |
 | `modules/pocket-native` | كود Kotlin وSwift: ويدجت أندرويد وملف النسخ التلقائي |
 
 فولدرات `android` و`ios` بتتولد وقت البناء من `app.config.js`، فمتعدلش فيها بإيدك.
