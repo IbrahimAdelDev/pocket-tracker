@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as N from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
+import * as Auth from 'expo-local-authentication';
 import * as Picker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as L from './logic';
@@ -34,4 +35,11 @@ export async function shareFile(name: string, text: string, mimeType: string) {
 export async function pickText(): Promise<string | null> {
   const r = await Picker.getDocumentAsync({ type: Platform.OS === 'ios' ? ['public.json', 'public.text'] : '*/*', copyToCacheDirectory: true });
   return r.canceled ? null : new File(r.assets[0].uri).text();
+}
+
+// ---------- القفل بالبصمة أو الوجه، ولو مش متاحين رمز الموبايل
+export const canLock = async () => (await Auth.getEnrolledLevelAsync()) !== Auth.SecurityLevel.NONE;
+export async function unlock(): Promise<boolean> {
+  if (!await canLock()) return true; // قفل الموبايل نفسه اتشال، فمفيش حاجة نتأكد بيها
+  return (await Auth.authenticateAsync({ promptMessage: 'افتح Pocket Tracker', cancelLabel: 'إلغاء' })).success;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Appearance, AppState, BackHandler, Platform, Pressable, View, useColorScheme } from 'react-native';
+import { Appearance, AppState, BackHandler, Linking, Platform, StyleSheet, Pressable, View, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -11,10 +11,12 @@ import { Vazirmatn_400Regular } from '@expo-google-fonts/vazirmatn/400Regular';
 import { Vazirmatn_500Medium } from '@expo-google-fonts/vazirmatn/500Medium';
 import { Vazirmatn_600SemiBold } from '@expo-google-fonts/vazirmatn/600SemiBold';
 import { Vazirmatn_700Bold } from '@expo-google-fonts/vazirmatn/700Bold';
-import { boot, hideToast, useStore, type Toast } from './store';
+import { boot, get, hideToast, runAuto, useStore, type Toast } from './store';
+import { runBackup } from './backup';
+import { unlock } from './device';
 import { ThemeCtx, themes, useTheme } from './theme';
 import { Icon } from './icons';
-import { Backdrop, BlurCtx, Glass, Link, T } from './ui';
+import { Backdrop, BlurCtx, Btn, Glass, Link, T, Tile } from './ui';
 import { Debts, Home, Ledger, Stats, type Owe, type Tab } from './screens';
 import { SheetHost, type Sheet } from './sheets';
 
@@ -34,22 +36,37 @@ function Dock({ tab, go, add }: { tab: Tab; go: (t: Tab) => void; add: () => voi
     <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="إضافة" style={({ pressed }) => ({ transform: [{ scale: pressed ? 1.08 : 1 }] })}><Glass blur tint={t.dark ? '#2f6bf0d9' : '#1d5be0d9'} style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' }}><View><Icon n="plus" size={28} w={2.4} color="#fff" /></View></Glass></Pressable>
   </View>;
 }
+function LockView({ open }: { open: () => void }) {
+  const t = useTheme(), busy = useRef(false), ask = async () => { if (busy.current) return; busy.current = true; try { if (await unlock()) open(); } catch {} finally { busy.current = false; } };
+  useEffect(() => { ask(); }, []);
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', gap: 18, padding: 32 }]} accessibilityViewIsModal><Backdrop /><Tile size={72} c={['', '', 'lock', '#1d5be0']} /><T s={24} w={700}>Pocket Tracker مقفول</T><Btn kind="go" style={{ alignSelf: 'stretch', maxWidth: 340 }} onPress={ask}>افتح</Btn></View>;
+}
+const LOCK_AFTER = 60_000; // دقيقة بره التطبيق
 function Root() {
+  const [locked, setLocked] = useState(() => get().set.lock), away = useRef(0);
   const { S, toast } = useStore(), system = useColorScheme(), dark = S.set.theme === 'auto' ? system === 'dark' : S.set.theme === 'dark', theme = { ...themes[dark ? 'dark' : 'light'], solidUI: S.set.flat };
   const [tab, setTab] = useState<Tab>('home'), [owe, setOwe] = useState<Owe>('plan'), [sheet, setSheet] = useState<Sheet | null>(null), [, wake] = useState(0), target = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => { if (Platform.OS !== 'web') Appearance.setColorScheme(S.set.theme === 'auto' ? 'unspecified' : S.set.theme); }, [S.set.theme]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(theme.bg).catch(() => {}); }, [dark]);
-  useEffect(() => { const a = AppState.addEventListener('change', s => { if (s === 'active') wake(n => n + 1); }); return () => a.remove(); }, []); // عشان "النهارده" يتحدث بعد نص الليل
+  useEffect(() => { const a = AppState.addEventListener('change', s => {
+    if (s === 'background') { away.current = Date.now(); runBackup(); }
+    if (s === 'active') { if (away.current && get().set.lock && Date.now() - away.current > LOCK_AFTER) setLocked(true); away.current = 0; runAuto(); wake(n => n + 1); }
+  }); return () => a.remove(); }, []); // عشان "النهارده" يتحدث بعد نص الليل
+  useEffect(() => { // زر + في الويدجت
+    const on = (u?: string | null) => { if (u?.startsWith('pockettracker://add')) setSheet({ k: 'tx' }); };
+    Linking.getInitialURL().then(on).catch(() => {}); const l = Linking.addEventListener('url', e => on(e.url)); runBackup(); return () => l.remove();
+  }, []);
   useEffect(() => { if (tab === 'home') return; const b = BackHandler.addEventListener('hardwareBackPress', () => { setTab('home'); return true; }); return () => b.remove(); }, [tab]);
   const View1 = SCREENS[tab];
   return <ThemeCtx.Provider value={theme}><BlurCtx.Provider value={target}>
     <StatusBar style={dark ? 'light' : 'dark'} />
     <View style={{ flex: 1, backgroundColor: theme.bg }} importantForAccessibility={sheet ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!sheet}>
       <BlurTargetView ref={target} style={{ flex: 1 }}><Backdrop /><View1 S={S} open={setSheet} go={setTab} owe={owe} setOwe={setOwe} /></BlurTargetView>
-      <Dock tab={tab} go={setTab} add={() => setSheet({ k: tab !== 'debts' ? 'tx' : owe === 'plan' ? 'planForm' : 'debtForm' })} />
+      <Dock tab={tab} go={setTab} add={() => setSheet({ k: tab !== 'debts' ? 'tx' : owe === 'plan' ? 'planForm' : owe === 'goal' ? 'goalForm' : 'debtForm' })} />
       {toast && !sheet && <ToastView key={toast.id} x={toast} />}
     </View>
-    {sheet && <SheetHost S={S} s={sheet} open={setSheet} close={() => setSheet(null)} owe={owe} setOwe={setOwe} />}
+    {sheet && !locked && <SheetHost S={S} s={sheet} open={setSheet} close={() => setSheet(null)} owe={owe} setOwe={setOwe} />}
+    {locked && <LockView open={() => setLocked(false)} />}
   </BlurCtx.Provider></ThemeCtx.Provider>;
 }
 export default function App() {

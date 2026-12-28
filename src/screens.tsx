@@ -10,12 +10,12 @@ import { Amt, Bar, Big, Btn, Card, Empty, Glass, Link, Mute, Plot, Round, Row, R
 import type { Sheet } from './sheets';
 
 export type Tab = 'home' | 'list' | 'stats' | 'debts';
-export type Owe = 'plan' | 'owe' | 'lent';
+export type Owe = 'plan' | 'owe' | 'lent' | 'goal';
 type P = { S: L.State; open: (s: Sheet) => void; go: (t: Tab) => void; owe: Owe; setOwe: (o: Owe) => void };
 const byNew = (a: L.Tx, b: L.Tx) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts;
 const usePad = () => { const i = useSafeAreaInsets(); return { paddingTop: i.top + 12, paddingBottom: i.bottom + 112, paddingHorizontal: 16, width: '100%' as const, maxWidth: 600, alignSelf: 'center' as const }; };
 const Head = ({ title, children }: { title: string; children?: React.ReactNode }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, marginBottom: 12 }}><T s={32} w={700} accessibilityRole="header">{title}</T>{children}</View>;
-const Sec = ({ title, onAll }: { title: string; onAll?: () => void }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24, marginBottom: 8, marginHorizontal: 4 }}><T s={20} w={700} accessibilityRole="header">{title}</T>{onAll && <Link onPress={onAll}>الكل</Link>}</View>;
+const Sec = ({ title, onAll, action = 'الكل' }: { title: string; onAll?: () => void; action?: string }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24, marginBottom: 8, marginHorizontal: 4 }}><T s={20} w={700} accessibilityRole="header">{title}</T>{onAll && <Link onPress={onAll}>{action}</Link>}</View>;
 const openTx = (t: L.Tx): Sheet => t.ref ? { k: t.ref.kind, id: t.ref.id } : { k: 'tx', id: t.id };
 const TxRow = ({ S, t, open }: { S: L.State; t: L.Tx; open: P['open'] }) => { const c = F.cat(S, t.cat); return <Row lead={<Tile c={c} />} title={t.note || c[1]} sub={t.note ? c[1] : F.dayName(t.date)} end={<Amt S={S} a={t.amt} kind={t.type === 'in' ? 'in' : undefined} sign={t.type === 'in' ? '+' : ''} />} onPress={() => open(openTx(t))} />; };
 
@@ -34,10 +34,15 @@ function Purse({ S, open }: Pick<P, 'S' | 'open'>) {
     {liquid && !t.solidUI ? <Glass style={shape}>{inside}</Glass> : <View style={[shape, { backgroundColor: t.solidUI ? t.flat : t.dark ? '#17191ff2' : '#fbfcfff2', borderWidth: 1, borderColor: t.dark ? '#ffffff2e' : '#fff', boxShadow: t.dark ? '0 10px 28px #000000a0' : '0 10px 28px #1b2a4a26' } as any]}>{inside}</View>}</View>;
 }
 export function Home({ S, open, go, setOwe }: P) {
-  const t = useTheme(), now = L.today(), due = L.dues(S, now).filter(d => d.days <= 14).slice(0, 4), last = useMemo(() => [...S.tx].sort(byNew).slice(0, 6), [S.tx]);
+  const t = useTheme(), now = L.today(), due = L.dues(S, now).filter(d => d.days <= 14).slice(0, 4), hot = L.capStatus(S, now).filter(x => x.v >= .8).slice(0, 4), last = useMemo(() => [...S.tx].sort(byNew).slice(0, 6), [S.tx]);
   return <ScrollView contentContainerStyle={usePad()} showsVerticalScrollIndicator={false}>
     <Head title={F.month(now)}><Pressable onPress={() => open({ k: 'settings' })} accessibilityRole="button" accessibilityLabel="الإعدادات"><Glass style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' }}><View><Icon n="settings" color={t.ink} /></View></Glass></Pressable></Head>
     <Purse S={S} open={open} />
+    {hot.length > 0 && <><Sec title="ميزانية التصنيفات" /><Card style={{ padding: 16, gap: 12 }}>{hot.map(x => { const c = F.cat(S, x.cat); return <Pressable key={x.cat} accessibilityRole="button" onPress={() => open({ k: 'caps' })} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Tile c={c} /><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><T s={15.5} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{c[1]}</T><T s={14.5} w={600} c={x.v > 1 ? t.bad : undefined}>{x.v > 1 ? `زيادة ${F.money(S, x.spent - x.cap)}` : `فاضل ${F.money(S, x.cap - x.spent)}`}</T></View><Bar v={x.v} over={x.v > 1} style={{ marginTop: 3 }} /></View></Pressable>; })}</Card></>}
+    <Sec title="محافظك" action="تحويل" onAll={S.wallets.length > 1 ? () => open({ k: 'move' }) : undefined} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>{S.wallets.map(w => { const b = L.walletBalance(S, w.id); return <View key={w.id} style={{ width: '50%', padding: 4 }}><Pressable onPress={() => open({ k: 'wallet', id: w.id })} accessibilityRole="button"><Card style={{ padding: 14, borderRadius: 22, alignItems: 'flex-start', gap: 6 }}><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Tile size={30} c={[w.id, w.name, w.icon, w.color]} /><Mute w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{w.name}</Mute></View><T s={18} w={700} numberOfLines={1} adjustsFontSizeToFit c={b < 0 ? t.bad : undefined}>{F.money(S, b)}</T></Card></Pressable></View>; })}
+      <View style={{ width: S.wallets.length % 2 ? '50%' : '100%', padding: 4 }}><Pressable onPress={() => open({ k: 'walletForm' })} accessibilityRole="button" style={{ flex: 1, minHeight: 54, borderRadius: 22, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}><Icon n="plus" size={18} color={t.ink} /><T s={15} w={600}>محفظة</T></Pressable></View></View>
+    {S.goals.length > 0 && <><Sec title="أهدافك" onAll={() => { setOwe('goal'); go('debts'); }} /><Rows>{S.goals.slice(0, 3).map(g => <Row key={g.id} lead={<Tile c={['g', '', 'piggy-bank', '#0b7285']} />} title={g.name} sub={`${F.money(S, L.goalSaved(g))} من ${F.money(S, g.target)}`} end={<T w={700}>{F.ltr(Math.floor(L.goalSaved(g) / g.target * 100) + '%')}</T>} onPress={() => { setOwe('goal'); open({ k: 'goal', id: g.id }); }} />)}</Rows></>}
     {due.length > 0 && <><Sec title="مستحق قريب" onAll={() => go('debts')} /><Rows>{due.map(d => <Row key={d.kind + d.id} lead={<Tile c={F.cat(S, d.kind)} />} title={d.title} bad={d.days < 0} sub={`${d.sub} · ${F.when(d.days)}${d.late > 1 ? ` · ${d.late} أقساط متأخرة` : ''}`} end={<Amt S={S} a={d.amt} kind={d.dir === 'lent' ? 'in' : undefined} />} onPress={() => { setOwe(d.kind === 'plan' ? 'plan' : d.dir!); open({ k: d.kind, id: d.id }); }} />)}</Rows></>}
     <Sec title="آخر الحركات" onAll={last.length ? () => go('list') : undefined} />
     {last.length ? <Rows>{last.map(x => <TxRow key={x.id} S={S} t={x} open={open} />)}</Rows> : <Empty title="لسه مفيش حركات" text="دوس على علامة + تحت وسجل أول مصروف. كل حاجة بتتحفظ على موبايلك بس." />}
@@ -79,18 +84,22 @@ export function Stats({ S }: P) {
 
 export function Debts({ S, open, owe, setOwe }: P) {
   const t = useTheme(), now = L.today(), done = (a: boolean, b: boolean) => Number(a) - Number(b);
-  const item = (id: string, k: 'plan' | 'debt', name: string, amt: number, v: number, a: string, b: string, bad: boolean) => <Pressable key={id} onPress={() => open({ k, id })} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? .65 : 1, marginBottom: 10 })}><Card style={{ padding: 17 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T s={17.5} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T><T s={17.5} w={600}>{F.money(S, amt)}</T></View><Bar v={v} style={{ marginTop: 10, marginBottom: 8 }} /><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Mute>{a}</Mute><T s={14} c={bad ? t.bad : t.mute}>{b}</T></View></Card></Pressable>;
+  const item = (id: string, k: 'plan' | 'debt' | 'goal', name: string, amt: number, v: number, a: string, b: string, bad: boolean) => <Pressable key={id} onPress={() => open({ k, id })} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? .65 : 1, marginBottom: 10 })}><Card style={{ padding: 17 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T s={17.5} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T><T s={17.5} w={600}>{F.money(S, amt)}</T></View><Bar v={v} style={{ marginTop: 10, marginBottom: 8 }} /><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Mute>{a}</Mute><T s={14} c={bad ? t.bad : t.mute}>{b}</T></View></Card></Pressable>;
   let tot: number, items, label: string, none: [string, string], add: string;
   if (owe === 'plan') {
     const l = [...S.plans].sort((a, b) => done(L.planNext(a) < 0, L.planNext(b) < 0) || (L.planDate(a, Math.max(0, L.planNext(a))) < L.planDate(b, Math.max(0, L.planNext(b))) ? -1 : 1));
     tot = L.sum(l, L.planLeft); label = 'باقي عليك من الأقساط'; none = ['مفيش أقساط', 'ضيف القسط مرة واحدة، والتطبيق يحسب المواعيد والباقي.']; add = 'قسط جديد';
     items = l.map(p => { const n = L.planNext(p), d = n < 0 ? 0 : L.diff(L.planDate(p, n), now); return item(p.id, 'plan', p.name, p.amt, L.planDone(p) / p.count, `اتدفع ${L.planDone(p)} من ${p.count}`, n < 0 ? 'خلص' : F.when(d), n >= 0 && d < 0); });
+  } else if (owe === 'goal') {
+    const l = [...S.goals].sort((a, b) => done(L.goalSaved(a) >= a.target, L.goalSaved(b) >= b.target) || ((a.due || '9') < (b.due || '9') ? -1 : 1));
+    tot = L.sum(l, L.goalSaved); label = 'ادخرت لحد دلوقتي'; none = ['مفيش أهداف لسه', 'حدد مبلغ عايز توصله، والتطبيق يقولك محتاج تدخر كام كل شهر.']; add = 'هدف جديد';
+    items = l.map(g => { const s = L.goalSaved(g), need = L.goalNeed(g, now), late = !!g.due && g.due < now && s < g.target; return item(g.id, 'goal', g.name, g.target, s / g.target, `وصلت ${F.money(S, s)}`, s >= g.target ? 'وصلت لهدفك' : late ? 'الميعاد فات' : need ? `${F.money(S, need)} في الشهر` : F.ltr(Math.floor(s / g.target * 100) + '%'), late); });
   } else {
     const l = S.debts.filter(d => d.dir === owe).sort((a, b) => done(L.debtLeft(a) <= 0, L.debtLeft(b) <= 0) || ((a.due || '9') < (b.due || '9') ? -1 : 1)), mine = owe === 'owe';
     tot = L.sum(l, L.debtLeft); label = mine ? 'باقي عليك لناس' : 'ليك عند ناس'; none = mine ? ['مفيش ديون عليك', 'لو استلفت من حد، سجله هنا وتابع اللي سددته.'] : ['محدش عليه فلوس ليك', 'لو سلفت حد، سجله هنا عشان متنساش.']; add = mine ? 'دين عليّا' : 'سلفة ليّا';
     items = l.map(d => { const left = L.debtLeft(d), n = d.due ? L.diff(d.due, now) : null; return item(d.id, 'debt', d.name, left, L.debtPaid(d) / d.amt, left <= 0 ? 'اتسدد' : `الباقي من ${F.money(S, d.amt)}`, left <= 0 ? 'خلص' : n === null ? 'من غير ميعاد' : F.when(n), left > 0 && n !== null && n < 0); });
   }
-  return <ScrollView contentContainerStyle={usePad()} showsVerticalScrollIndicator={false}><Head title="الديون والأقساط" /><Seg opts={[['plan', 'أقساط'], ['owe', 'عليّا'], ['lent', 'ليّا']]} value={owe} onChange={setOwe} />
+  return <ScrollView contentContainerStyle={usePad()} showsVerticalScrollIndicator={false}><Head title="ديون وأهداف" /><Seg opts={[['plan', 'أقساط'], ['owe', 'عليّا'], ['lent', 'ليّا'], ['goal', 'أهداف']]} value={owe} onChange={setOwe} />
     <View style={{ alignItems: 'center', marginBottom: 16 }}><Mute s={16}>{label}</Mute><Big S={S} a={tot} size={40} center /></View>
-    {items.length ? items : <Empty title={none[0]} text={none[1]} />}<Btn icon="plus" style={{ marginTop: 10 }} onPress={() => open({ k: owe === 'plan' ? 'planForm' : 'debtForm' })}>{add}</Btn></ScrollView>;
+    {items.length ? items : <Empty title={none[0]} text={none[1]} />}<Btn icon="plus" style={{ marginTop: 10 }} onPress={() => open({ k: owe === 'plan' ? 'planForm' : owe === 'goal' ? 'goalForm' : 'debtForm' })}>{add}</Btn></ScrollView>;
 }

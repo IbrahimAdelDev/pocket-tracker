@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="pocket_widget_name">ميزانية الشهر</string>
+  <string name="pocket_widget_about">الباقي من ميزانيتك وزر إضافة سريع</string>
+  <string name="pocket_widget_empty">افتح التطبيق أول مرة</string>
+  <color name="pocket_top">#F2F7FAFF</color><color name="pocket_bottom">#F2E6EEFF</color><color name="pocket_rim">#FFFFFFFF</color>
+  <color name="pocket_ink">#0B0D12</color><color name="pocket_mute">#5A5F6B</color><color name="pocket_track">#1F768096</color>
+  <color name="pocket_blue">#1D5BE0</color><color name="pocket_bad">#C42B1C</color>
+</resources>
