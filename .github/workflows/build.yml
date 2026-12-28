@@ -1,0 +1,82 @@
+name: Build Android and iPhone
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  BUILD_NO: ${{ github.run_number }}
+  EXPO_NO_TELEMETRY: 1
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+      - run: cp android/app/build/outputs/apk/release/app-release.apk PocketTracker-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: PocketTracker-android.apk }
+
+  iphone:
+    needs: check
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Use the newest stable Xcode (26.4 or later)
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/PocketTracker.xcworkspace -scheme PocketTracker -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee xcode.log | grep -E "error:|warning: Run script|BUILD" || { tail -80 xcode.log; exit 1; }
+          grep -q "BUILD SUCCEEDED" xcode.log
+      - name: Pack IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PocketTracker.app Payload/
+          zip -qry PocketTracker-iphone-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: PocketTracker-iphone-unsigned.ipa }
+
+  release:
+    needs: [android, iphone]
+    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.iphone.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: gh release create "v1.0.$BUILD_NO" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Pocket Tracker 1.0.$BUILD_NO" --notes "Android APK and unsigned iPhone IPA"
+        env:
+          GH_TOKEN: ${{ github.token }}
