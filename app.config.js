@@ -1,6 +1,6 @@
 const build = Number(process.env.BUILD_NO || 1);
 module.exports = {
-  name: 'Pocket Tracker', slug: 'pocket-tracker', scheme: 'pockettracker', version: `1.2.${build}`,
+  name: 'Pocket Tracker', slug: 'pocket-tracker', scheme: 'pockettracker', version: `1.3.${build}`,
   orientation: 'portrait', userInterfaceStyle: 'automatic', icon: './assets/icon.png', backgroundColor: '#f2f3f7', platforms: ['ios', 'android', 'web'],
   ios: { bundleIdentifier: 'com.ibrahimadel.pockettracker', buildNumber: String(build), supportsTablet: false, infoPlist: { CFBundleDevelopmentRegion: 'ar', ITSAppUsesNonExemptEncryption: false } },
   android: {
